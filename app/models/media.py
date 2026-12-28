@@ -37,3 +37,18 @@ class MediaItem(CamelModel):
 
 class MediaList(CamelModel):
     results: list[MediaItem]  
+
+
+class MediaDetails(CamelModel):
+    id: int
+    media_type: Literal["movie", "tv"]
+    adult: bool
+    title: str
+    description: str
+    release_date: str | None = None
+    genre_name: list[str] = []
+    image_url: str | None = None
+    backdrop_url: str | None = None
+    streaming_service: str | None = None
+    streaming_url: str | None = None
+    reviews: list[Review] = []
