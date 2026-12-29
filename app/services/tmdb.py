@@ -25,3 +25,10 @@ async def get_details(media_type: Literal["movie", "tv"], media_id: int) -> dict
         return None
     response.raise_for_status()
     return response.json()
+
+async def get_watch_providers(media_type: Literal["movie", "tv"], media_id: int) -> dict:
+    response = await get(f"/{media_type}/{media_id}/watch/providers")
+    if response.status_code == 404:
+        return {}
+    response.raise_for_status()
+    return response.json()["results"]
