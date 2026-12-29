@@ -9,6 +9,7 @@ class TmdbTitle(BaseModel):
         default=None, validation_alias=AliasChoices("release_date", "first_air_date")
     )
     poster_path: str | None = None
+    backdrop_path: str | None = None
 
 
 class TmdbTitleList(BaseModel):
@@ -21,7 +22,6 @@ class TmdbGenre(BaseModel):
 
 class TmdbDetails(TmdbTitle):
     adult: bool
-    backdrop_path: str | None = None
     genres: list[TmdbGenre]
 
 

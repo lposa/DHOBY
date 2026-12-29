@@ -23,6 +23,7 @@ def to_media_item(
         release_year=int(item.release_date[:4]) if item.release_date else None,
         description=item.overview,
         image_url=get_image_url(POSTER_BASE_URL, item.poster_path),
+        backdrop_url=get_image_url(BACKDROP_BASE_URL, item.backdrop_path),
         **streaming,
     )
 

@@ -30,6 +30,7 @@ class MediaItem(CamelModel):
     release_year: int | None = None
     description: str
     image_url: str | None = None
+    backdrop_url: str | None = None
     streaming_service: str | None = None
     streaming_url: str | None = None
     reviews: list[Review] = []
