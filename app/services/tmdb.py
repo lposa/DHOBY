@@ -1,8 +1,10 @@
 from typing import Literal
 
 import httpx
+from pydantic import BaseModel, ValidationError
 
 from app.config import settings
+from app.models.tmdb import TmdbDetails, TmdbTitleList, TmdbWatchProviders
 
 BASE_URL = "https://api.themoviedb.org/3"
 
@@ -13,22 +15,30 @@ async def get(path: str) -> httpx.Response:
         return await client.get(path)
 
 
-async def discover(media_type: Literal["movie", "tv"]) -> dict:
-    response = await get(f"/discover/{media_type}")
+def parse[T: BaseModel](model: type[T], response: httpx.Response) -> T:
     response.raise_for_status()
-    return response.json()
+    try:
+        return model.model_validate_json(response.content)
+    except ValidationError as error:
+        raise httpx.DecodingError(str(error), request=response.request) from error
 
 
-async def get_details(media_type: Literal["movie", "tv"], media_id: int) -> dict | None:
+async def discover(media_type: Literal["movie", "tv"]) -> TmdbTitleList:
+    response = await get(f"/discover/{media_type}")
+    return parse(TmdbTitleList, response)
+
+
+async def get_details(media_type: Literal["movie", "tv"], media_id: int) -> TmdbDetails | None:
     response = await get(f"/{media_type}/{media_id}")
     if response.status_code == 404:
         return None
-    response.raise_for_status()
-    return response.json()
+    return parse(TmdbDetails, response)
 
-async def get_watch_providers(media_type: Literal["movie", "tv"], media_id: int) -> dict:
+
+async def get_watch_providers(
+    media_type: Literal["movie", "tv"], media_id: int
+) -> TmdbWatchProviders:
     response = await get(f"/{media_type}/{media_id}/watch/providers")
     if response.status_code == 404:
-        return {}
-    response.raise_for_status()
-    return response.json()["results"]
+        return TmdbWatchProviders()
+    return parse(TmdbWatchProviders, response)

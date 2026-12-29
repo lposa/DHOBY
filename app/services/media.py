@@ -1,73 +1,69 @@
+import asyncio
 from typing import Literal
 
-from app.models.media import MediaItem, MediaList, MediaDetails
+from app.models.media import MediaDetails, MediaItem, MediaList
+from app.models.tmdb import TmdbDetails, TmdbTitle
 from app.services import tmdb
-import asyncio
 
 POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
 BACKDROP_BASE_URL = "https://image.tmdb.org/t/p/w1280"
 
-def get_title(item: dict, media_type: Literal["movie", "tv"]) -> str:
-    return item["title"] if media_type == "movie" else item["name"]
-
-def get_release_date(item: dict, media_type: Literal["movie", "tv"]) -> str | None:
-    field = "release_date" if media_type == "movie" else "first_air_date"
-    return item.get(field) or None
 
 def get_image_url(base_url: str, path: str | None) -> str | None:
     return f"{base_url}{path}" if path else None
 
 
-def to_media_item(item: dict, media_type: Literal["movie", "tv"], streaming: dict) -> MediaItem:
-    release_date = get_release_date(item, media_type)
-
+def to_media_item(
+    item: TmdbTitle, media_type: Literal["movie", "tv"], streaming: dict
+) -> MediaItem:
     return MediaItem(
-        id=item["id"],
+        id=item.id,
         media_type=media_type,
-        title=get_title(item, media_type),
-        release_year=int(release_date[:4]) if release_date else None,
-        description=item["overview"],
-        image_url=get_image_url(POSTER_BASE_URL, item.get("poster_path")),
+        title=item.title,
+        release_year=int(item.release_date[:4]) if item.release_date else None,
+        description=item.overview,
+        image_url=get_image_url(POSTER_BASE_URL, item.poster_path),
         **streaming,
     )
 
-def to_media_details(item: dict, media_type: Literal["movie", "tv"], streaming: dict) -> MediaDetails:
+
+def to_media_details(
+    item: TmdbDetails, media_type: Literal["movie", "tv"], streaming: dict
+) -> MediaDetails:
     return MediaDetails(
-        id=item["id"],
+        id=item.id,
         media_type=media_type,
-        adult=item["adult"],
-        title=get_title(item, media_type),
-        description=item["overview"],
-        release_date=get_release_date(item, media_type),
-        genre_name=[genre["name"] for genre in item["genres"]],
-        image_url=get_image_url(POSTER_BASE_URL, item.get("poster_path")),
-        backdrop_url=get_image_url(BACKDROP_BASE_URL, item.get("backdrop_path")),
+        adult=item.adult,
+        title=item.title,
+        description=item.overview,
+        release_date=item.release_date or None,
+        genre_name=[genre.name for genre in item.genres],
+        image_url=get_image_url(POSTER_BASE_URL, item.poster_path),
+        backdrop_url=get_image_url(BACKDROP_BASE_URL, item.backdrop_path),
         **streaming,
     )
 
 
 async def get_streaming(media_type: Literal["movie", "tv"], media_id: int, region: str) -> dict:
     providers = await tmdb.get_watch_providers(media_type, media_id)
-    options = providers.get(region, {})
-    subscriptions = options.get("flatrate")
-    if not subscriptions:
+    options = providers.results.get(region)
+    if options is None or not options.flatrate:
         return {}
     return {
-        "streaming_service": subscriptions[0]["provider_name"],
-        "streaming_url": options["link"],
+        "streaming_service": options.flatrate[0].provider_name,
+        "streaming_url": options.link,
     }
 
 
 async def get_media_list(media_type: Literal["movie", "tv"], region: str) -> MediaList:
     data = await tmdb.discover(media_type)
-    items = data["results"]
     streaming = await asyncio.gather(
-        *[get_streaming(media_type, item["id"], region) for item in items]
+        *[get_streaming(media_type, item.id, region) for item in data.results]
     )
     return MediaList(
         results=[
             to_media_item(item, media_type, options)
-            for item, options in zip(items, streaming)
+            for item, options in zip(data.results, streaming)
         ]
     )
 
